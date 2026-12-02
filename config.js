@@ -6,3 +6,5 @@ const firebaseConfig = {
   messagingSenderId: "293133699438",
   appId: "1:293133699438:web:6ca3687a1acb295194d97f"
 };
+// مفتاح reCAPTCHA v3 الخاص بـ Firebase App Check (من Firebase Console ← App Check). اتركه فارغاً لحد ما تفعّله.
+window.APPCHECK_SITE_KEY = "";
