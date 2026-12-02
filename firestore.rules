@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.admin == true
+        && request.auth.token.email_verified == true;
+    }
+
+    function validOrder(d, id) {
+      return d.keys().hasOnly(['id','t','name','phone','prov','addr','note','items','sub','disc','coupon','del','total','status'])
+        && d.keys().hasAll(['id','t','name','phone','prov','addr','items','sub','disc','del','total','status'])
+        && d.id == id
+        && d.status == 'pending'
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && d.phone is string && d.phone.matches('^[0-9]{10,11}$')
+        && d.prov is string && d.prov.size() <= 40
+        && d.addr is string && d.addr.size() > 0 && d.addr.size() <= 200
+        && (!('note' in d) || (d.note is string && d.note.size() <= 300))
+        && (!('coupon' in d) || (d.coupon is string && d.coupon.size() <= 10))
+        && d.items is list && d.items.size() > 0 && d.items.size() <= 40
+        && d.sub is number && d.disc is number && d.del is number && d.total is number
+        && d.sub >= 0 && d.disc >= 0 && d.del >= 0
+        && d.total == d.sub - d.disc + d.del
+        && d.t is number
+        && d.t > request.time.toMillis() - 600000
+        && d.t < request.time.toMillis() + 600000;
+    }
+
+    // بيانات المتجر العامة: قراءة للجميع، كتابة للأدمن فقط
+    match /store/main {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(['P','DELIVERY','WHATSAPP','CH','FREEDEL','MINORD','ANN'])
+        && request.resource.data.P is string
+        && request.resource.data.P.size() < 1000000;
+    }
+
+    // أكواد الخصم الأصلية: للأدمن فقط
+    match /private/{doc} {
+      allow read, write: if isAdmin();
+    }
+
+    // الطلبات: الزبون ينشئ فقط (ما يقرأ ولا يعدّل ولا يحذف)، الأدمن يدير
+    match /orders/{id} {
+      allow create: if id.matches('^R[0-9A-Z]{6}$') && validOrder(request.resource.data, id);
+      allow get, list, update, delete: if isAdmin();
+    }
+
+    // أي شي ثاني ممنوع
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
